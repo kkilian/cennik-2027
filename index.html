@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ceny 2027</title>
+<style id="styl">
+@font-face{font-family:Archivo;src:url(fonty/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonty/Newsreader.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:28px;background:#faf9f5;color:#221f1c;font:450 17px/1.5 Archivo,system-ui,sans-serif}
+form{width:100%;max-width:360px}
+h1{font:400 clamp(60px,17vw,80px)/1 Newsreader,"Times New Roman",serif;letter-spacing:-.04em;white-space:nowrap;margin-bottom:44px}
+label{display:block;font-weight:650;margin-bottom:8px}
+input,button{font:inherit;border-radius:0;height:52px}
+input{width:100%;padding:0 14px;background:#fff;color:inherit;border:1px solid #221f1c;-webkit-appearance:none;appearance:none}
+button{width:100%;margin-top:14px;background:#93243f;color:#fff;border:0;font-weight:650;cursor:pointer}
+button:hover{background:#7a1d34}
+button:disabled{background:#5c5952;cursor:default}
+:focus-visible{outline:2px solid #93243f;outline-offset:3px}
+p{min-height:26px;margin-top:14px;color:#93243f;font-weight:650}
+</style>
+</head>
+<body>
+<form>
+<h1>Ceny 2027</h1>
+<label for="haslo">Hasło</label>
+<input id="haslo" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" autofocus>
+<button>Otwórz</button>
+<p role="alert"></p>
+</form>
+<script>
+(() => {
+  const SOL = 'Ol7d4jONt7sD258x8hwNcQ==', OBROTY = 3000000, tekst = new TextEncoder(), S = crypto.subtle, $ = q => document.querySelector(q);
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), z64 = t => Uint8Array.from(atob(t), z => z.charCodeAt(0));
+  let klucz;
+  const zHasla = async h => S.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: z64(SOL), iterations: OBROTY }, await S.importKey('raw', tekst.encode(h.trim().toLowerCase()), 'PBKDF2', false, ['deriveBits']), 256);
+  const ustaw = async bity => { klucz = await S.importKey('raw', bity, 'AES-GCM', false, ['decrypt']); };
+  const plik = async id => {
+    const o = await fetch('dane/' + id + '.bin');
+    if (!o.ok) throw new TypeError(o.status);
+    const b = new Uint8Array(await o.arrayBuffer());
+    return S.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12), additionalData: tekst.encode(id) }, klucz, b.slice(12));
+  };
+  const pokaz = async () => {
+    const p = JSON.parse(new TextDecoder().decode(await plik('strona'))), el = (n, t) => Object.assign(document.createElement(n), { textContent: t });
+    $('#styl').textContent = p.css;
+    document.body.innerHTML = p.html;
+    for (const s of p.js) document.body.append(el('script', s));
+    scrollTo(0, 0);
+  };
+  const TYP = { pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', zip: 'application/zip' };
+  window.POBIERZ = async (id, nazwa) => {
+    const u = URL.createObjectURL(new Blob([await plik(id)], { type: TYP[id] })), a = Object.assign(document.createElement('a'), { href: u, download: nazwa });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  };
+  const pamiec = { get: () => { try { return sessionStorage.getItem('klucz'); } catch { return null; } }, set: v => { try { v ? sessionStorage.setItem('klucz', v) : sessionStorage.removeItem('klucz'); } catch {} } };
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const g = $('button'), b = $('p'), pole = $('#haslo');
+    if (g.disabled || !pole.value.trim()) return pole.focus();
+    g.disabled = true; g.textContent = 'Otwieram…'; b.textContent = '';
+    try { const bity = await zHasla(pole.value); await ustaw(bity); await pokaz(); pamiec.set(b64(bity)); }
+    catch (x) { b.textContent = x instanceof TypeError ? 'Nie udało się pobrać strony. Sprawdź internet.' : 'To nie to hasło.'; g.disabled = false; g.textContent = 'Otwórz'; pole.select(); }
+  });
+  const stary = pamiec.get();
+  if (stary) ustaw(z64(stary)).then(pokaz).catch(() => pamiec.set(null));
+})();
+</script>
+</body>
+</html>
